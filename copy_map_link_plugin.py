@@ -1,5 +1,5 @@
 # Import necessary QGIS and Qt modules
-from qgis.PyQt.QtWidgets import QApplication
+from qgis.PyQt.QtWidgets import QApplication, QAction
 from qgis.core import QgsProject, QgsCoordinateReferenceSystem, QgsCoordinateTransform, QgsPointXY, QgsMessageLog, Qgis
 import math
 import functools
@@ -36,12 +36,13 @@ class CopyMapLinkPlugin:
         iface = qgis_iface
         self.plugin_name = "Copy Map Link"
         self.canvas = iface.mapCanvas()
-        self.target_crs = QgsCoordinateReferenceSystem("EPSG:4326")
 
-        # We don't create a persistent QMenu/QAction here because we will build it dynamically
-        # or add to the existing context menu.
-        # However, to be safe and manage memory, we can track actions we create.
+        # Create persistent QAction objects for each provider to improve performance.
         self.actions = []
+        for provider_name, url_template in self.PROVIDERS.items():
+            action = QAction(provider_name, iface.mainWindow())
+            action.triggered.connect(functools.partial(self.copy_link, url_template))
+            self.actions.append(action)
 
         # Cache the target CRS (EPSG:4326) to avoid repeated instantiation overhead.
         self.target_crs = QgsCoordinateReferenceSystem("EPSG:4326")
@@ -63,9 +64,6 @@ class CopyMapLinkPlugin:
         """
         global clicked_point_canvas_crs
 
-        # Clear previous actions to avoid memory leak
-        self.actions = []
-
         if event and event.mapPoint():
             # Store the clicked point
             clicked_point_canvas_crs = QgsPointXY(event.mapPoint())
@@ -74,12 +72,9 @@ class CopyMapLinkPlugin:
             # Create a submenu
             submenu = menu.addMenu("Copy Map Link")
 
-            # Add actions for each provider
-            for provider_name, url_template in self.PROVIDERS.items():
-                action = submenu.addAction(provider_name)
-                # Use functools.partial to pass the template to the handler
-                action.triggered.connect(functools.partial(self.copy_link, url_template))
-                self.actions.append(action)
+            # Add pre-created actions to the submenu
+            for action in self.actions:
+                submenu.addAction(action)
         else:
             QgsMessageLog.logMessage(f"{self.plugin_name}: prepare_canvas_context_menu called without a valid event or mapPoint.", self.plugin_name, Qgis.Warning)
 
