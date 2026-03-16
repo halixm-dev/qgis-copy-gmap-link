@@ -119,10 +119,11 @@ class CopyMapLinkPlugin:
 
             transform = QgsCoordinateTransform(canvas_crs, self.target_crs, QgsProject.instance())
             point_wgs84 = transform.transform(clicked_point_canvas_crs)
+            lon, lat = point_wgs84.x(), point_wgs84.y()
 
-            if not (point_wgs84.x() == point_wgs84.x() and point_wgs84.y() == point_wgs84.y()) or \
-               abs(point_wgs84.x()) == float('inf') or abs(point_wgs84.y()) == float('inf') or \
-               not (-90 <= point_wgs84.y() <= 90 and -180 <= point_wgs84.x() <= 180):
+            if math.isnan(lon) or math.isnan(lat) or \
+               math.isinf(lon) or math.isinf(lat) or \
+               not (-90 <= lat <= 90 and -180 <= lon <= 180):
                  iface.messageBar().pushMessage("Error", "Invalid WGS84 coordinates.", level=Qgis.Critical, duration=5)
                  return
 
@@ -131,8 +132,8 @@ class CopyMapLinkPlugin:
             zoom = self.get_zoom_level(scale)
 
             # Properly encode parameters to prevent URL injection
-            safe_lat = urllib.parse.quote(str(point_wgs84.y()))
-            safe_lon = urllib.parse.quote(str(point_wgs84.x()))
+            safe_lat = urllib.parse.quote(str(lat))
+            safe_lon = urllib.parse.quote(str(lon))
             safe_zoom = urllib.parse.quote(str(zoom))
 
             # Format the URL
